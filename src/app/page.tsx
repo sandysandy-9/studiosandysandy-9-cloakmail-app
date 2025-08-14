@@ -18,21 +18,12 @@ const EMAIL_LIFESPAN_MINUTES = 5;
 
 interface Email {
   id: string;
-  sender: string;
+  from: string;
   subject: string;
   body: string;
   timestamp: Date;
-  isPhishingAttempt: boolean;
+  isPhishingAttempt: boolean; // This will be determined by our phishing check
 }
-
-const MOCK_EMAILS: Omit<Email, "id" | "timestamp">[] = [
-  { sender: 'support@yourbank.com', subject: 'Login Verification', body: 'Your verification code is 843-219. It will expire in 10 minutes.', isPhishingAttempt: false },
-  { sender: 'alert@megacorp.dev', subject: 'Your new confirmation code', body: 'Please use code 112-358 to confirm your identity.', isPhishingAttempt: false },
-  { sender: 'verify@streamify.tv', subject: '752-921 is your code', body: 'Here is your verification code for Streamify: 752-921.', isPhishingAttempt: false },
-  { sender: 'security@paypai.co', subject: 'URGENT: Account Suspension Notice', body: 'We have detected suspicious activity on your account. Please click here http://bit.ly/not-real-link to verify your information or your account will be locked.', isPhishingAttempt: true },
-  { sender: 'rewards@super-deals.net', subject: 'You have won a prize!', body: 'Congratulations! You have been selected to win a free gift card. Claim your prize now by providing your details at: www.get-free-stuff.biz', isPhishingAttempt: true },
-  { sender: 'admin@yourcloud.com', subject: 'Storage Full', body: 'Your cloud storage is almost full. Upgrade now to get more space!', isPhishingAttempt: false },
-];
 
 export default function Home() {
   const [generatedEmail, setGeneratedEmail] = useState<string | null>(null);
@@ -42,7 +33,9 @@ export default function Home() {
     "@secret.in",
     "@hideout.io",
     "@mask.net",
-    "@stealth.co"
+    "@stealth.co",
+    "@temp.place",
+    "@inbox.run",
   ]);
   const [selectedDomain, setSelectedDomain] = useState(domains[0]);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -50,6 +43,7 @@ export default function Home() {
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
   const [phishingResult, setPhishingResult] = useState<DetectPhishingOutput | null>(null);
   const [isCheckingPhishing, setIsCheckingPhishing] = useState(false);
+  const [isFetchingEmails, setIsFetchingEmails] = useState(false);
 
   const { toast } = useToast();
 
@@ -95,24 +89,43 @@ export default function Home() {
   
   useEffect(() => {
     if (!generatedEmail) return;
-
-    const emailArrivalInterval = setInterval(() => {
-        setInbox(prevInbox => {
-            if (prevInbox.length >= 5) {
-                clearInterval(emailArrivalInterval);
-                return prevInbox;
-            }
-            const mockEmail = MOCK_EMAILS[Math.floor(Math.random() * MOCK_EMAILS.length)];
-            const newEmail: Email = {
-                ...mockEmail,
-                id: generateRandomString(10),
-                timestamp: new Date(),
-            };
-            return [newEmail, ...prevInbox];
-        });
-    }, 8000);
     
-    return () => clearInterval(emailArrivalInterval);
+    setIsFetchingEmails(true);
+    const fetchEmails = async () => {
+      try {
+        const response = await fetch(`/api/email/request/${generatedEmail}`);
+        if (!response.ok) {
+          // Don't toast here, as it can be annoying
+          console.error("Failed to fetch emails");
+          return;
+        }
+        const data = await response.json();
+        const newEmails: Email[] = (data.messages || []).map((msg: any) => ({
+          id: msg.uid,
+          from: msg.from_email,
+          subject: msg.subject,
+          body: msg.body_text || msg.body_html || 'No content',
+          timestamp: new Date(msg.created_at),
+          isPhishingAttempt: false, // Default value
+        }));
+
+        setInbox(prevInbox => {
+          const existingIds = new Set(prevInbox.map(e => e.id));
+          const filteredNewEmails = newEmails.filter(e => !existingIds.has(e.id));
+          return [...filteredNewEmails, ...prevInbox];
+        });
+
+      } catch (error) {
+        console.error("Error fetching emails:", error);
+      } finally {
+        setIsFetchingEmails(false);
+      }
+    };
+
+    fetchEmails(); // Initial fetch
+    const interval = setInterval(fetchEmails, 5000); // Poll every 5 seconds
+
+    return () => clearInterval(interval);
   }, [generatedEmail]);
 
 
@@ -212,8 +225,9 @@ export default function Home() {
                     <Shield className="w-6 h-6 text-accent" />
                     Inbox
                 </CardTitle>
-                 <CardDescription>
+                 <CardDescription className="flex items-center gap-2">
                     Emails received at your temporary address will appear here.
+                    {isFetchingEmails && <Loader2 className="w-4 h-4 animate-spin" />}
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -223,8 +237,7 @@ export default function Home() {
                             inbox.map(email => (
                                 <button key={email.id} onClick={() => { setSelectedEmail(email); setPhishingResult(null); }} className={`w-full text-left p-3 rounded-lg border transition-colors ${selectedEmail?.id === email.id ? 'bg-primary/20 border-primary' : 'bg-muted/50 hover:bg-muted'}`}>
                                     <div className="flex justify-between items-start">
-                                        <p className="font-semibold truncate">{email.sender}</p>
-                                        {email.isPhishingAttempt && <Badge variant="destructive">Phishing</Badge>}
+                                        <p className="font-semibold truncate">{email.from}</p>
                                     </div>
                                     <p className="text-sm text-muted-foreground truncate">{email.subject}</p>
                                 </button>
@@ -259,7 +272,7 @@ export default function Home() {
                         <div className="space-y-4">
                             <div>
                                 <p className="text-sm text-muted-foreground">From</p>
-                                <p>{selectedEmail.sender}</p>
+                                <p>{selectedEmail.from}</p>
                             </div>
                             <div>
                                 <p className="text-sm text-muted-foreground">Subject</p>
