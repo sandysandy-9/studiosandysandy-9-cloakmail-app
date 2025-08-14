@@ -7,7 +7,8 @@ export async function GET(
   request: NextRequest,
   {params}: {params: {slug: string[]}}
 ) {
-  const [action, email] = params.slug;
+  const [action, ...emailParts] = params.slug;
+  const email = emailParts.join('/');
 
   if (action === 'request' && email) {
     try {
