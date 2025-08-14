@@ -56,17 +56,47 @@ export default function Home() {
     return result;
   };
 
-  const handleGenerateEmail = useCallback(() => {
+  const handleGenerateEmail = useCallback(async () => {
     const newEmail = `${generateRandomString(10)}${selectedDomain}`;
-    setGeneratedEmail(newEmail);
-    setTimeLeft(EMAIL_LIFESPAN_MINUTES * 60);
-    setInbox([]);
-    setSelectedEmail(null);
-    setPhishingResult(null);
-    toast({
-      title: "Email Generated!",
-      description: "You can now use this temporary email address.",
-    });
+    
+    try {
+      const response = await fetch('/api/email/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: newEmail }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        toast({
+          title: "Error creating email",
+          description: errorData.message || "Could not create a new temporary email address.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setGeneratedEmail(newEmail);
+      setTimeLeft(EMAIL_LIFESPAN_MINUTES * 60);
+      setInbox([]);
+      setSelectedEmail(null);
+      setPhishingResult(null);
+      toast({
+        title: "Email Generated!",
+        description: "You can now use this temporary email address.",
+      });
+
+    } catch (error) {
+      console.error("Failed to create email:", error);
+      toast({
+        title: "Error",
+        description: "An unexpected error occurred. Please try again.",
+        variant: "destructive",
+      });
+    }
+
   }, [selectedDomain, toast]);
 
   const handleCopyToClipboard = () => {
@@ -90,17 +120,23 @@ export default function Home() {
   useEffect(() => {
     if (!generatedEmail) return;
     
-    setIsFetchingEmails(true);
     const fetchEmails = async () => {
+      setIsFetchingEmails(true);
       try {
-        const response = await fetch(`/api/email/request/${generatedEmail}`);
+        const response = await fetch(`/api/email/messages/${generatedEmail}`);
         if (!response.ok) {
           // Don't toast here, as it can be annoying
           console.error("Failed to fetch emails");
           return;
         }
         const data = await response.json();
-        const newEmails: Email[] = (data.messages || []).map((msg: any) => ({
+        if(!Array.isArray(data)) {
+            // The API might return an object with an error message
+            console.error("Failed to fetch emails, invalid response:", data);
+            return;
+        }
+
+        const newEmails: Email[] = data.map((msg: any) => ({
           id: msg.uid,
           from: msg.from_email,
           subject: msg.subject,
@@ -112,7 +148,10 @@ export default function Home() {
         setInbox(prevInbox => {
           const existingIds = new Set(prevInbox.map(e => e.id));
           const filteredNewEmails = newEmails.filter(e => !existingIds.has(e.id));
-          return [...filteredNewEmails, ...prevInbox];
+          if (filteredNewEmails.length > 0) {
+            return [...filteredNewEmails, ...prevInbox].sort((a,b) => b.timestamp.getTime() - a.timestamp.getTime());
+          }
+          return prevInbox;
         });
 
       } catch (error) {
