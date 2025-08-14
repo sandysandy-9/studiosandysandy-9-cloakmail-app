@@ -1,6 +1,9 @@
 // Inspired by https://github.com/hasan-alsharaf/tmp-mail-io
 import {NextRequest, NextResponse} from 'next/server';
 import admin from 'firebase-admin';
+import { config } from 'dotenv';
+
+config(); // Load environment variables from .env file
 
 const API_URL = 'https://api.internal.temp-mail.io/api/v3';
 const API_KEY_HEADER = 'X-RapidAPI-Key';
