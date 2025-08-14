@@ -1,15 +1,25 @@
 // Inspired by https://github.com/hasan-alsharaf/tmp-mail-io
 import {NextRequest, NextResponse} from 'next/server';
+import admin from 'firebase-admin';
 
 const API_URL = 'https://api.internal.temp-mail.io/api/v3';
 const API_KEY_HEADER = 'X-RapidAPI-Key';
 
-async function getApiKey() {
-  const {default: get} = await import('firebase-admin/app-check');
+// Initialize Firebase Admin SDK
+if (!admin.apps.length) {
   try {
-    const result = await get()
-      .getAppCheck()
-      .createToken(process.env.NEXT_PUBLIC_FIREBASE_APP_ID!, {
+    admin.initializeApp({
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    });
+  } catch (error) {
+    console.error('Firebase admin initialization error', error);
+  }
+}
+
+async function getApiKey() {
+  try {
+    const appCheck = admin.appCheck();
+    const result = await appCheck.createToken(process.env.NEXT_PUBLIC_FIREBASE_APP_ID!, {
         ttlMillis: 3600000,
       });
     return result.token;
