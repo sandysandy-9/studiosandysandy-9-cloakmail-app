@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 
 export const metadata: Metadata = {
-  title: 'TempMail Secure',
+  title: 'CloakMail',
   description: 'Generate temporary email addresses with AI-powered phishing detection.',
 };
 

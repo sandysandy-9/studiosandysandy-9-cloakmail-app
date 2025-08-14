@@ -36,7 +36,14 @@ const MOCK_EMAILS: Omit<Email, "id" | "timestamp">[] = [
 
 export default function Home() {
   const [generatedEmail, setGeneratedEmail] = useState<string | null>(null);
-  const [domains] = useState(["@mail-nexus.com", "@temp-vault.net", "@inbox-shield.org"]);
+  const [domains] = useState([
+    "@cloak.work",
+    "@ghost.email",
+    "@secret.in",
+    "@hideout.io",
+    "@mask.net",
+    "@stealth.co"
+  ]);
   const [selectedDomain, setSelectedDomain] = useState(domains[0]);
   const [timeLeft, setTimeLeft] = useState(0);
   const [inbox, setInbox] = useState<Email[]>([]);
@@ -142,7 +149,7 @@ export default function Home() {
     <div className="min-h-screen w-full bg-background text-foreground p-4 sm:p-6 lg:p-8">
       <header className="flex items-center gap-3 mb-8">
         <Logo className="h-8 w-8 text-primary" />
-        <h1 className="text-2xl font-bold tracking-tight">TempMail Secure</h1>
+        <h1 className="text-2xl font-bold tracking-tight">CloakMail</h1>
       </header>
       
       <main className="grid grid-cols-1 lg:grid-cols-2 gap-8">
