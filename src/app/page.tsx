@@ -4,13 +4,11 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Copy, Mail, Shield, Clock, RefreshCw, AlertTriangle, ShieldCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { runPhishingDetection } from "./actions";
 import type { DetectPhishingOutput } from "@/ai/flows/detect-phishing";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/icons";
 import { Separator } from "@/components/ui/separator";
 
@@ -27,15 +25,6 @@ interface Email {
 
 export default function Home() {
   const [generatedEmail, setGeneratedEmail] = useState<string | null>(null);
-  const [domains] = useState([
-    "1secmail.com",
-    "1secmail.net",
-    "1secmail.org",
-    "esiix.com",
-    "wwjmp.com",
-    "yoggm.com",
-  ]);
-  const [selectedDomain, setSelectedDomain] = useState(domains[0]);
   const [timeLeft, setTimeLeft] = useState(0);
   const [inbox, setInbox] = useState<Email[]>([]);
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
@@ -45,15 +34,6 @@ export default function Home() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   const { toast } = useToast();
-  
-  const generateRandomString = (length: number) => {
-    const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
-    let result = "";
-    for (let i = 0; i < length; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    return result;
-  };
 
   const handleGenerateEmail = useCallback(async () => {
     setIsGenerating(true);
