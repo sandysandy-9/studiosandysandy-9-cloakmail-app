@@ -28,14 +28,12 @@ interface Email {
 export default function Home() {
   const [generatedEmail, setGeneratedEmail] = useState<string | null>(null);
   const [domains] = useState([
-    "@cloak.work",
-    "@ghost.email",
-    "@secret.in",
-    "@hideout.io",
-    "@mask.net",
-    "@stealth.co",
-    "@temp.place",
-    "@inbox.run",
+    "1secmail.com",
+    "1secmail.net",
+    "1secmail.org",
+    "esiix.com",
+    "wwjmp.com",
+    "yoggm.com",
   ]);
   const [selectedDomain, setSelectedDomain] = useState(domains[0]);
   const [timeLeft, setTimeLeft] = useState(0);
@@ -44,9 +42,10 @@ export default function Home() {
   const [phishingResult, setPhishingResult] = useState<DetectPhishingOutput | null>(null);
   const [isCheckingPhishing, setIsCheckingPhishing] = useState(false);
   const [isFetchingEmails, setIsFetchingEmails] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const { toast } = useToast();
-
+  
   const generateRandomString = (length: number) => {
     const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
     let result = "";
@@ -57,15 +56,10 @@ export default function Home() {
   };
 
   const handleGenerateEmail = useCallback(async () => {
-    const newEmail = `${generateRandomString(10)}${selectedDomain}`;
-    
+    setIsGenerating(true);
     try {
-      const response = await fetch('/api/email/create', {
+      const response = await fetch('/api/email/new', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: newEmail }),
       });
 
       if (!response.ok) {
@@ -75,8 +69,12 @@ export default function Home() {
           description: errorData.message || "Could not create a new temporary email address.",
           variant: "destructive",
         });
+        setIsGenerating(false);
         return;
       }
+      
+      const data = await response.json();
+      const newEmail = data.email;
       
       setGeneratedEmail(newEmail);
       setTimeLeft(EMAIL_LIFESPAN_MINUTES * 60);
@@ -96,8 +94,9 @@ export default function Home() {
         variant: "destructive",
       });
     }
+    setIsGenerating(false);
 
-  }, [selectedDomain, toast]);
+  }, [toast]);
 
   const handleCopyToClipboard = () => {
     if (!generatedEmail) return;
@@ -137,11 +136,11 @@ export default function Home() {
         }
 
         const newEmails: Email[] = data.map((msg: any) => ({
-          id: msg.uid,
-          from: msg.from_email,
+          id: msg.id, // The new API uses `id`
+          from: msg.from, // and `from`
           subject: msg.subject,
-          body: msg.body_text || msg.body_html || 'No content',
-          timestamp: new Date(msg.created_at),
+          body: msg.textBody || msg.htmlBody || 'No content',
+          timestamp: new Date(msg.date), // and `date`
           isPhishingAttempt: false, // Default value
         }));
 
@@ -226,18 +225,7 @@ export default function Home() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Domain</label>
-                <Select value={selectedDomain} onValueChange={setSelectedDomain} disabled={!!generatedEmail}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a domain" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {domains.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              {generatedEmail ? (
+               {generatedEmail ? (
                 <div className="flex items-center gap-2 p-3 bg-muted rounded-md border">
                   <span className="font-mono text-primary flex-grow truncate">{generatedEmail}</span>
                   <Button variant="ghost" size="icon" onClick={handleCopyToClipboard}>
@@ -251,8 +239,8 @@ export default function Home() {
               )}
             </CardContent>
             <CardFooter>
-              <Button onClick={handleGenerateEmail} className="w-full">
-                <RefreshCw className="w-4 h-4 mr-2" />
+              <Button onClick={handleGenerateEmail} disabled={isGenerating} className="w-full">
+                {isGenerating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <RefreshCw className="w-4 h-4 mr-2" />}
                 {generatedEmail ? "Generate New Address" : "Generate Email Address"}
               </Button>
             </CardFooter>
